@@ -1,0 +1,10 @@
+App(
+    appid="word_memo",
+    name="Word Memo",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="word_memo_app",
+    stack_size=4 * 1024,
+    fap_category="Tools",
+    fap_description="A simple flashcard app for memorizing words.",
+    fap_file_assets="files",
+)
