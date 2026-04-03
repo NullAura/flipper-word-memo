@@ -18,6 +18,7 @@
 #define WORD_MEMO_LINE_LEN    256U
 #define WORD_MEMO_QUEUE_SIZE  8U
 #define WORD_MEMO_WORD_MAX_PX 120U
+#define WORD_MEMO_INDEX_BATCH  64U
 
 typedef struct {
     char word[WORD_MEMO_WORD_LEN];
@@ -53,12 +54,15 @@ typedef struct {
     size_t menu_index;
     const WordMemoDictionary* active_dictionary;
     WordMemoEntry current_entry;
+    size_t index_capacity;
+    size_t index_file_pos;
+    bool index_complete;
 } WordMemoApp;
 
 static const WordMemoDictionary word_memo_dictionaries[] = {
-    {"cet6", "CET-6", APP_ASSETS_PATH("dicts/cet6.txt"), 2345U},
-    {"kaoyan", "Kaoyan", APP_ASSETS_PATH("dicts/kaoyan.txt"), 3728U},
-    {"ielts", "IELTS", APP_ASSETS_PATH("dicts/ielts.txt"), 3575U},
+    {"cet6", "CET-6", APP_ASSETS_PATH("dicts/cet6.txt"), 2973U},
+    {"kaoyan", "Kaoyan", APP_ASSETS_PATH("dicts/kaoyan.txt"), 5057U},
+    {"ielts", "IELTS", APP_ASSETS_PATH("dicts/ielts.txt"), 5275U},
 };
 
 static void word_memo_copy_text(char* destination, size_t destination_size, const char* source) {
@@ -161,6 +165,9 @@ static void word_memo_close_dictionary(WordMemoApp* app) {
 
     app->active_dictionary = NULL;
     app->line_count = 0;
+    app->index_capacity = 0;
+    app->index_file_pos = 0;
+    app->index_complete = true;
     app->current_index = 0;
     app->known_count = 0;
     app->again_count = 0;
@@ -190,61 +197,73 @@ static bool word_memo_load_entry(WordMemoApp* app, size_t index) {
     return true;
 }
 
+static bool word_memo_index_batch(WordMemoApp* app, size_t max_lines) {
+    if(app->index_complete) return false;
+
+    stream_seek(app->dict_stream, (int32_t)app->index_file_pos, StreamOffsetFromStart);
+
+    size_t scanned = 0;
+    while(!stream_eof(app->dict_stream) && (scanned < max_lines)) {
+        const size_t line_start = stream_tell(app->dict_stream);
+        const bool read_ok = stream_read_line(app->dict_stream, app->line);
+
+        if((!read_ok) && (stream_tell(app->dict_stream) == line_start)) {
+            break;
+        }
+
+        scanned++;
+
+        if(word_memo_prepare_line(app->line)) {
+            if(app->line_count >= app->index_capacity) {
+                size_t new_capacity = app->index_capacity + 256;
+                uint32_t* new_offsets =
+                    realloc(app->line_offsets, new_capacity * sizeof(uint32_t));
+                if(new_offsets == NULL) {
+                    app->index_complete = true;
+                    return false;
+                }
+                app->line_offsets = new_offsets;
+                app->index_capacity = new_capacity;
+            }
+            app->line_offsets[app->line_count++] = (uint32_t)line_start;
+        }
+    }
+
+    app->index_file_pos = stream_tell(app->dict_stream);
+
+    if(stream_eof(app->dict_stream) || (scanned == 0)) {
+        app->index_complete = true;
+    }
+
+    return !app->index_complete;
+}
+
 static bool word_memo_index_dictionary(WordMemoApp* app, const WordMemoDictionary* dictionary) {
     if(!file_stream_open(
            app->dict_stream, dictionary->asset_path, FSAM_READ, FSOM_OPEN_EXISTING)) {
         return false;
     }
 
-    size_t line_count = 0;
-    stream_seek(app->dict_stream, 0, StreamOffsetFromStart);
-    while(!stream_eof(app->dict_stream)) {
-        const size_t line_start = stream_tell(app->dict_stream);
-        const bool read_ok = stream_read_line(app->dict_stream, app->line);
-
-        if((!read_ok) && (stream_tell(app->dict_stream) == line_start)) {
-            break;
-        }
-
-        if(word_memo_prepare_line(app->line)) {
-            line_count++;
-        }
-    }
-
-    if(line_count == 0) {
-        file_stream_close(app->dict_stream);
-        return false;
-    }
-
-    app->line_offsets = malloc(line_count * sizeof(uint32_t));
+    size_t capacity = (dictionary->size_hint > 0) ? (dictionary->size_hint + 64) : 256;
+    app->line_offsets = malloc(capacity * sizeof(uint32_t));
     if(app->line_offsets == NULL) {
         file_stream_close(app->dict_stream);
         return false;
     }
 
-    size_t index = 0;
-    stream_seek(app->dict_stream, 0, StreamOffsetFromStart);
-    while(!stream_eof(app->dict_stream) && (index < line_count)) {
-        const size_t line_start = stream_tell(app->dict_stream);
-        const bool read_ok = stream_read_line(app->dict_stream, app->line);
-
-        if((!read_ok) && (stream_tell(app->dict_stream) == line_start)) {
-            break;
-        }
-
-        if(word_memo_prepare_line(app->line)) {
-            app->line_offsets[index++] = (uint32_t)line_start;
-        }
-    }
-
     app->active_dictionary = dictionary;
-    app->line_count = index;
+    app->index_capacity = capacity;
+    app->line_count = 0;
+    app->index_file_pos = 0;
+    app->index_complete = false;
     app->current_index = 0;
     app->known_count = 0;
     app->again_count = 0;
     app->reveal_answer = false;
 
-    if((index == 0) || !word_memo_load_entry(app, 0)) {
+    word_memo_index_batch(app, WORD_MEMO_INDEX_BATCH);
+
+    if((app->line_count == 0) || !word_memo_load_entry(app, 0)) {
         word_memo_close_dictionary(app);
         return false;
     }
@@ -262,7 +281,12 @@ static bool word_memo_activate_dictionary(WordMemoApp* app, size_t dictionary_in
 static void word_memo_next_word(WordMemoApp* app) {
     if(app->line_count == 0) return;
 
-    const size_t next_index = (app->current_index + 1) % app->line_count;
+    size_t next_index = app->current_index + 1;
+    if(next_index >= app->line_count) {
+        if(!app->index_complete) return;
+        next_index = 0;
+    }
+
     if(word_memo_load_entry(app, next_index)) {
         app->reveal_answer = false;
     }
@@ -271,8 +295,14 @@ static void word_memo_next_word(WordMemoApp* app) {
 static void word_memo_previous_word(WordMemoApp* app) {
     if(app->line_count == 0) return;
 
-    const size_t previous_index =
-        (app->current_index == 0) ? (app->line_count - 1) : (app->current_index - 1);
+    size_t previous_index;
+    if(app->current_index == 0) {
+        if(!app->index_complete) return;
+        previous_index = app->line_count - 1;
+    } else {
+        previous_index = app->current_index - 1;
+    }
+
     if(word_memo_load_entry(app, previous_index)) {
         app->reveal_answer = false;
     }
@@ -288,9 +318,19 @@ static void word_memo_mark_again(WordMemoApp* app) {
     word_memo_next_word(app);
 }
 
+static bool word_memo_has_cjk(const char* text) {
+    for(const char* p = text; *p != '\0'; p++) {
+        if(((uint8_t)*p) >= 0x80) return true;
+    }
+    return false;
+}
+
 static void word_memo_draw_meaning(Canvas* canvas, const char* meaning) {
-    if(word_memo_zh_can_render(meaning) && (word_memo_zh_text_width(meaning) <= 108U)) {
-        word_memo_zh_draw_centered(canvas, 64, 35, meaning);
+    if(word_memo_has_cjk(meaning)) {
+        char meaning_zh[WORD_MEMO_MEANING_LEN];
+        word_memo_copy_text(meaning_zh, sizeof(meaning_zh), meaning);
+        word_memo_zh_truncate(meaning_zh, 108U);
+        word_memo_zh_draw_centered(canvas, 64, 35, meaning_zh);
         return;
     }
 
@@ -340,12 +380,21 @@ static void word_memo_draw_study(Canvas* canvas, const WordMemoApp* app) {
 
     canvas_set_font(canvas, FontSecondary);
     canvas_draw_str(canvas, 2, 8, app->active_dictionary->title);
-    snprintf(
-        header_right,
-        sizeof(header_right),
-        "%lu/%lu",
-        (unsigned long)(app->current_index + 1),
-        (unsigned long)app->line_count);
+    if(app->index_complete) {
+        snprintf(
+            header_right,
+            sizeof(header_right),
+            "%lu/%lu",
+            (unsigned long)(app->current_index + 1),
+            (unsigned long)app->line_count);
+    } else {
+        snprintf(
+            header_right,
+            sizeof(header_right),
+            "%lu/%lu..",
+            (unsigned long)(app->current_index + 1),
+            (unsigned long)app->active_dictionary->size_hint);
+    }
     canvas_draw_str_aligned(canvas, 126, 8, AlignRight, AlignBottom, header_right);
     canvas_draw_line(canvas, 0, 14, 127, 14);
 
@@ -504,6 +553,9 @@ static WordMemoApp* word_memo_app_alloc(void) {
     app->line = furi_string_alloc();
     app->line_offsets = NULL;
     app->line_count = 0;
+    app->index_capacity = 0;
+    app->index_file_pos = 0;
+    app->index_complete = true;
     app->current_index = 0;
     app->known_count = 0;
     app->again_count = 0;
@@ -546,8 +598,19 @@ static int32_t word_memo_app_run(WordMemoApp* app) {
     view_port_update(app->view_port);
 
     while(running) {
-        if(furi_message_queue_get(app->event_queue, &event, FuriWaitForever) == FuriStatusOk) {
+        const uint32_t timeout = app->index_complete ? FuriWaitForever : 1;
+        FuriStatus status = furi_message_queue_get(app->event_queue, &event, timeout);
+
+        if(status == FuriStatusOk) {
             if(word_memo_handle_input(app, &event, &running)) {
+                view_port_update(app->view_port);
+            }
+        }
+
+        if(!app->index_complete) {
+            const size_t old_count = app->line_count;
+            word_memo_index_batch(app, WORD_MEMO_INDEX_BATCH);
+            if(app->line_count != old_count || app->index_complete) {
                 view_port_update(app->view_port);
             }
         }
