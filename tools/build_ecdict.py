@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the six new, compact decks from the pinned ECDICT CSV (see README)."""
+"""Build the compact decks from the pinned ECDICT CSV (see README)."""
 
 import argparse
 import csv
@@ -18,7 +18,10 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV_SHA256 = "d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc"
-SIZES = {"cet4": 3849, "toefl": 6974, "gre": 7504, "gk": 3677, "zk": 1603, "common": 1000}
+SIZES = {
+    "cet4": 3849, "cet6": 5407, "toefl": 6974,
+    "gre": 7504, "gk": 3677, "zk": 1603, "common": 1000,
+}
 EXAMS = set(SIZES) - {"common"}
 BASIC = {"zk", "gk", "cet4"}
 POS = re.compile(r"^(?:[a-z]+\.)+\s*")
@@ -44,7 +47,7 @@ def short_gloss(text):
         for senses in groups:
             if i >= len(senses) or senses[i] in selected:
                 continue
-            if selected and len("；".join(selected + [senses[i]])) > 15:
+            if len("；".join(selected + [senses[i]])) > 15:
                 continue
             selected.append(senses[i])
             if len(selected) == 3:
@@ -54,6 +57,9 @@ def short_gloss(text):
 
 def build(rows, corrections, limit=1000):
     decks = {key: {} for key in SIZES}
+    # Separate overrides avoid changing the fingerprints of older, shared decks.
+    six_only = corrections.get("_cet6", {})
+    unused_six = set(six_only)
     ranked = []
     seen = set()
     for row in rows:
@@ -65,17 +71,21 @@ def build(rows, corrections, limit=1000):
             raise ValueError(f"重复词头 {word}")
         seen.add(word)
         gloss = corrections[word] if word in corrections else short_gloss(row["translation"])
-        if not re.search("[一-鿿]", gloss):
-            raise ValueError(f"{word} 缺少中文释义")
+        if "cet6" in tags:
+            unused_six.discard(word)
         for key in tags:
-            merge_row(decks[key], [word, gloss], False)
+            meaning = six_only.get(word, gloss) if key == "cet6" else gloss
+            if not re.search("[一-鿿]", meaning) or len(meaning) > 15 or "|" in meaning:
+                raise ValueError(f"{key} 释义不合规 {word} {meaning}")
+            merge_row(decks[key], [word, meaning], False)
         if tags & BASIC and int(row["bnc"] or 0) > 0:
             ranked.append((int(row["bnc"]), word, gloss))
 
     for _, word, gloss in sorted(ranked)[:limit]:
         merge_row(decks["common"], [word, gloss], False)
-    if corrections.keys() - seen:
-        raise ValueError(f"校对表中有未知词头 {sorted(corrections.keys() - seen)}")
+    unknown = (corrections.keys() - seen - {"_cet6"}) | unused_six
+    if unknown:
+        raise ValueError(f"校对表中有未知词头 {sorted(unknown)}")
     return {
         key: [f"{word}|{'；'.join(senses)}" for word, senses in data.values()]
         for key, data in decks.items()
@@ -102,11 +112,13 @@ def generate(source, output):
         if missing:
             raise ValueError(f"{key} 字库缺字 {sorted(missing)}")
     for key, lines in decks.items():
-        Deck([source], lines).write(output / f"{key}.txt")
+        path = output / f"{key}.txt"
+        if not path.is_file() or path.read_bytes() != ("\n".join(lines) + "\n").encode():
+            Deck([source], lines).write(path)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="从 ECDICT 重建四级、托福、GRE、高考、中考和高频千词")
+    parser = argparse.ArgumentParser(description="从 ECDICT 重建英语四级、英语六级、托福、GRE、高考、中考和高频千词")
     parser.add_argument("source", type=Path, help="ecdict.csv")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "files/dicts")
     args = parser.parse_args()

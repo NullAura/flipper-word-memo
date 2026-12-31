@@ -12,12 +12,15 @@ typedef struct {
     uint32_t checksum;
 } ProgressHeader;
 
-static uint32_t hash_bytes(const void* data, size_t n) {
+static uint32_t hash_update(uint32_t value, const void* data, size_t n) {
     const uint8_t* p = data;
-    uint32_t value = 2166136261U;
     while(n--)
         value = (value ^ *p++) * 16777619U;
     return value;
+}
+
+static uint32_t hash_bytes(const void* data, size_t n) {
+    return hash_update(2166136261U, data, n);
 }
 
 static size_t mark_bytes(const WmProgress* p) {
@@ -65,6 +68,130 @@ void wm_progress_clear(WmProgress* p) {
     p->dirty = true;
 }
 
+typedef enum {
+    ProgressMissing,
+    ProgressValid,
+    ProgressError,
+} ProgressStatus;
+
+#define OLD_CET6_COUNT 2973U
+#define OLD_CET6_FP    0xb35a00c4U
+#define CET6_PATH      APP_ASSETS_PATH("dicts/cet6.txt")
+
+static void progress_path(char* out, size_t size, const char* deck_path, uint32_t fingerprint) {
+    snprintf(
+        out,
+        size,
+        APP_DATA_PATH("progress/%08lx-%08lx.bin"),
+        (unsigned long)hash_bytes(deck_path, strlen(deck_path)),
+        (unsigned long)fingerprint);
+}
+
+static ProgressStatus read_progress(
+    Storage* storage,
+    const char* path,
+    uint32_t fingerprint,
+    uint32_t count,
+    uint8_t* marks,
+    uint32_t* cursor) {
+    File* file = storage_file_alloc(storage);
+    bool ok = storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING);
+    bool absent = !ok && storage_file_get_error(file) == FSE_NOT_EXIST;
+    ProgressHeader h;
+    size_t n = (count + 3) / 4;
+    ok = ok && storage_file_size(file) == sizeof(h) + n &&
+         storage_file_read(file, &h, sizeof(h)) == sizeof(h) && h.version == 1 &&
+         h.fingerprint == fingerprint && h.count == count && h.cursor < count &&
+         storage_file_read(file, marks, n) == n &&
+         h.checksum == (hash_bytes(marks, n) ^ h.cursor);
+    ok = storage_file_close(file) && ok;
+    storage_file_free(file);
+    if(absent) return ProgressMissing;
+    if(!ok) return ProgressError;
+    for(size_t i = 0; i < count; i++) {
+        if(((marks[i / 4] >> (2 * (i % 4))) & 3U) == WmAll) return ProgressError;
+    }
+    *cursor = h.cursor;
+    return ProgressValid;
+}
+
+/* Stream the old-index -> new-position table. Its header binds both versions
+ * of the dictionary, so replacing/reordering a TXT cannot misapply marks. */
+static bool remap(
+    WmProgress* p,
+    Storage* storage,
+    const uint8_t* old,
+    uint32_t cursor) {
+    File* file = storage_file_alloc(storage);
+    uint32_t header[6];
+    uint16_t positions[128];
+    bool ok = storage_file_open(file, APP_ASSETS_PATH("cet6.map"), FSAM_READ, FSOM_OPEN_EXISTING) &&
+              storage_file_size(file) == sizeof(header) + OLD_CET6_COUNT * sizeof(uint16_t) &&
+              storage_file_read(file, header, sizeof(header)) == sizeof(header) &&
+              memcmp(header, "C6M1", 4) == 0 && header[1] == OLD_CET6_FP &&
+              header[2] == OLD_CET6_COUNT && header[3] == p->fingerprint && header[4] == p->count;
+    uint32_t sum = 2166136261U;
+    size_t i = 0;
+    bool resumed = false;
+    while(ok && i < OLD_CET6_COUNT) {
+        size_t bytes = (OLD_CET6_COUNT - i) * sizeof(uint16_t);
+        if(bytes > sizeof(positions)) bytes = sizeof(positions);
+        ok = storage_file_read(file, positions, bytes) == bytes;
+        if(!ok) break;
+        sum = hash_update(sum, positions, bytes);
+        for(size_t j = 0; j < bytes / sizeof(uint16_t); j++, i++) {
+            if(!positions[j]) continue;
+            if(positions[j] > p->count) {
+                ok = false;
+                break;
+            }
+            size_t index = positions[j] - 1;
+            WmMark mark = (old[i / 4] >> (2 * (i % 4))) & 3U;
+            if(mark != WmNew) wm_set_mark(p, index, mark);
+            /* Resume on the same word, or the next surviving old word.
+             * If the whole tail was removed, keep the last surviving word. */
+            if(!resumed) {
+                p->cursor = index;
+                if(i >= cursor) resumed = true;
+            }
+        }
+    }
+    ok = storage_file_close(file) && ok && sum == header[5];
+    storage_file_free(file);
+    return ok;
+}
+
+static ProgressStatus inherit_cet6(WmProgress* p, Storage* storage, const char* deck_path) {
+    bool bundled = !strcmp(deck_path, CET6_PATH);
+    if(!bundled &&
+       (strcmp(deck_path, APP_DATA_PATH("dicts/CET6-v21.txt")) ||
+        p->fingerprint != OLD_CET6_FP || p->count != OLD_CET6_COUNT)) {
+        return ProgressMissing;
+    }
+
+    /* Reuse the spare tail of the marks buffer instead of allocating a second
+     * progress struct or putting a large temporary array on the FAP stack. */
+    size_t n = (OLD_CET6_COUNT + 3) / 4;
+    if(mark_bytes(p) + n > sizeof(p->marks)) return ProgressError;
+    uint8_t* old = p->marks + sizeof(p->marks) - n;
+    char path[sizeof(p->path)];
+    progress_path(path, sizeof(path), CET6_PATH, OLD_CET6_FP);
+    uint32_t cursor;
+    ProgressStatus status =
+        read_progress(storage, path, OLD_CET6_FP, OLD_CET6_COUNT, old, &cursor);
+    if(status != ProgressValid) return status;
+    if(bundled) {
+        if(!remap(p, storage, old, cursor)) return ProgressError;
+    } else {
+        /* Optional copy of the exact v2.1 TXT in the personal lists directory. */
+        memcpy(p->marks, old, n);
+        p->cursor = cursor;
+    }
+    memset(old, 0, n);
+    p->dirty = true;
+    return ProgressValid;
+}
+
 bool wm_progress_load(
     WmProgress* p,
     Storage* storage,
@@ -72,44 +199,27 @@ bool wm_progress_load(
     uint32_t fingerprint,
     size_t count) {
     memset(p, 0, sizeof(*p));
+    if(!count || count > WM_DECK_MAX) return false;
     p->count = count;
     p->fingerprint = fingerprint;
-    snprintf(
-        p->path,
-        sizeof(p->path),
-        APP_DATA_PATH("progress/%08lx-%08lx.bin"),
-        (unsigned long)hash_bytes(deck_path, strlen(deck_path)),
-        (unsigned long)fingerprint);
-
-    File* file = storage_file_alloc(storage);
-    bool ok = storage_file_open(file, p->path, FSAM_READ, FSOM_OPEN_EXISTING);
-    bool absent = !ok && storage_file_get_error(file) == FSE_NOT_EXIST;
-    ProgressHeader h;
-    size_t n = mark_bytes(p);
-    ok = ok && storage_file_size(file) == sizeof(h) + n &&
-         storage_file_read(file, &h, sizeof(h)) == sizeof(h) && h.version == 1 &&
-         h.fingerprint == fingerprint && h.count == count && h.cursor < count &&
-         storage_file_read(file, p->marks, n) == n &&
-         h.checksum == (hash_bytes(p->marks, n) ^ h.cursor);
-    storage_file_close(file);
-    storage_file_free(file);
-    if(ok) {
-        p->cursor = h.cursor;
+    progress_path(p->path, sizeof(p->path), deck_path, fingerprint);
+    ProgressStatus status =
+        read_progress(storage, p->path, fingerprint, count, p->marks, &p->cursor);
+    if(status == ProgressMissing) status = inherit_cet6(p, storage, deck_path);
+    if(status == ProgressError) {
+        wm_progress_clear(p);
+        p->dirty = false;
+        return false;
+    }
+    if(status == ProgressValid) {
+        p->known = p->again = 0;
         for(size_t i = 0; i < count; ++i) {
             WmMark mark = wm_get_mark(p, i);
-            if(mark == WmAll) {
-                ok = false;
-                break;
-            }
             if(mark == WmKnown) p->known++;
             if(mark == WmAgain) p->again++;
         }
     }
-    if(!ok) {
-        wm_progress_clear(p);
-        p->dirty = false;
-    }
-    return ok || absent;
+    return true;
 }
 
 bool wm_progress_save(WmProgress* p, Storage* storage) {

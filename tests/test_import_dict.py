@@ -116,15 +116,22 @@ class ImportTest(unittest.TestCase):
     def test_exam_imports_validate_first_and_keep_senses(self):
         args = ["--source-dir", self.root, "--output-dir", self.output.parent]
         example = json.dumps([{"name": "word", "trans": ["一二三四五六七八九", "n. 词"]}])
-        self.source("CET6_T.json", example)
         self.source("KaoYan_3_T.json", example)
         self.cli(*args, script="import_exam_dicts.py", success=False)
         self.assertFalse(self.output.parent.exists())
         self.source("IELTS_3_T.json", example)
         self.cli(*args, script="import_exam_dicts.py")
-        for deck in ("cet6", "kaoyan", "ielts"):
+        for deck in ("kaoyan", "ielts"):
             out = self.output.parent / f"{deck}.txt"
             self.assertEqual(out.read_text(), "word|一二三四五六七八九；n. 词\n")
+        # Even if the old JSON sources are present, only build_ecdict owns CET decks.
+        for name in ("CET4_T.json", "CET6_T.json"):
+            self.source(name, example)
+        for name in ("cet4", "cet6"):
+            self.source(f"dicts/{name}.txt", "old|原有内容\n")
+        self.cli(*args, script="import_exam_dicts.py")
+        for name in ("cet4", "cet6"):
+            self.assertEqual((self.output.parent / f"{name}.txt").read_bytes(), "old|原有内容\n".encode())
 
 
 if __name__ == "__main__":

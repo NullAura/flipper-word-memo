@@ -167,11 +167,14 @@ static bool scan(App* app) {
         app->filter = WmAll;
         bool restored = wm_progress_load(
             &app->progress, app->storage, app->path, wm_deck_fingerprint(app->deck), count);
+        if(!restored) {
+            /* Never save an empty session over an unreadable progress file. */
+            notice(app, "Progress unreadable", "Check SD and retry", WmLibrary);
+            return true;
+        }
         if(!show_card(app, app->progress.cursor)) return true;
         uint32_t skipped = wm_deck_skipped(app->deck);
-        if(!restored) {
-            notice(app, "Progress unreadable", "Starting at card 1", WmQuestion);
-        } else if(skipped) {
+        if(skipped) {
             char msg[32];
             snprintf(
                 msg,

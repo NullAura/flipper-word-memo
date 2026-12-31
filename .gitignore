@@ -11,3 +11,4 @@ dist/*
 
 __pycache__/
 /ecdict.csv
+/CET6-v21.txt

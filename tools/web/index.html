@@ -38,10 +38,10 @@
 <img src="data:image/png;base64,@@sensible@@" alt="sensible 的单行释义">
 <img src="data:image/png;base64,@@answer@@" alt="act 的双行释义" hidden>
 <img src="data:image/png;base64,@@question@@" alt="单词卡" hidden>
-<img src="data:image/png;base64,@@library@@" alt="v2.0 词库列表" hidden>
+<img src="data:image/png;base64,@@library@@" alt="词库列表，前三项是英语四级、英语六级和考研英语" hidden>
 </div>
 <div class="switches" role="group" aria-label="切换画面">
-<button aria-pressed="true">短释义</button><button aria-pressed="false">长释义</button><button aria-pressed="false">单词</button><button aria-pressed="false">旧版词库</button>
+<button aria-pressed="true">短释义</button><button aria-pressed="false">长释义</button><button aria-pressed="false">单词</button><button aria-pressed="false">词库</button>
 </div>
 </dialog>
 </section>
@@ -53,13 +53,23 @@
 <p>用 qFlipper 或读卡器将下载的文件复制到 SD 卡的 <code>apps/Tools/word_memo.fap</code>。请保持文件名不变，替换前先备份旧版。</p>
 </div>
 <details class="catalog">
-<summary><span>已含 9 套词库</span> <small>四级、六级、考研、雅思等 · @@total@@ 条</small></summary>
+<summary>
+<strong>内置 @@deck_count@@ 套词库</strong>
+<span>四级、六级、考研、雅思等</span>
+<small>分库合计 @@total@@ 条</small>
+</summary>
 <dl>
-<dt>英语四级</dt><dd>@@cet4@@</dd><dt>英语六级</dt><dd>@@cet6@@</dd><dt>考研英语</dt><dd>@@kaoyan@@</dd>
-<dt>雅思英语</dt><dd>@@ielts@@</dd><dt>托福英语</dt><dd>@@toefl@@</dd><dt>GRE 词汇</dt><dd>@@gre@@</dd>
-<dt>高考英语</dt><dd>@@gk@@</dd><dt>中考英语</dt><dd>@@zk@@</dd><dt>高频千词</dt><dd>@@common@@</dd>
+<div><dt>英语四级</dt><dd>@@cet4@@</dd></div>
+<div><dt>英语六级</dt><dd>@@cet6@@</dd></div>
+<div><dt>考研英语</dt><dd>@@kaoyan@@</dd></div>
+<div><dt>雅思英语</dt><dd>@@ielts@@</dd></div>
+<div><dt>托福英语</dt><dd>@@toefl@@</dd></div>
+<div><dt>GRE 词汇</dt><dd>@@gre@@</dd></div>
+<div><dt>高考英语</dt><dd>@@gk@@</dd></div>
+<div><dt>中考英语</dt><dd>@@zk@@</dd></div>
+<div><dt>高频千词</dt><dd>@@common@@</dd></div>
 </dl>
-<p>安装后默认选中英语四级。各词库分别计数、保存进度。按左键可切换到已导入的个人词库。</p>
+<p><strong>从旧版升级</strong><span>首次打开新版「英语六级」时，应用会按单词拼写继承旧版中对应的「已会」和「生词」标记，并保留旧存档。</span></p>
 </details>
 <section class="import">
 <div class="title"><h2>导入个人词典</h2><button id="example" class="link">试用示例 <svg><use href="#arrow"/></svg></button></div>
@@ -88,7 +98,7 @@
 <pre>novel|小说；新颖的
 look up|查阅；抬头看</pre>
 <p>每份词库最多 16,384 条。词头限 95 字节，释义限 511 字节。USB 发送请使用英文文件名，中文文件名请手动复制到 SD 卡的 <code>apps_data/word_memo/dicts/</code>。</p>
-<p>请先退出设备当前应用和 qFlipper。设备上有同名词典时，请换名发送。重新打开 Word Memo 或在词库页长按 OK 刷新。</p>
+<p>请先退出设备当前应用和 qFlipper。设备上有同名词典时，请换名发送。重新打开 Word Memo 或在词库页长按 OK 刷新，再按左键切到个人词库。</p>
 </details>
 </section>
 </main>

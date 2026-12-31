@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "tools/web"
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 MAJOR, MINOR, _ = map(int, VERSION.split("."))
 # The API pair and app version are checked against the actual ELF manifest.
 BUILDS = (
@@ -74,8 +74,10 @@ def installer(data):
     for screen in ("sensible", "library", "question", "answer"):
         html = html.replace(f"@@{screen}@@", b64((ROOT / f"docs/{screen}.png").read_bytes()))
     html = html.replace("@@version@@", VERSION)
+    decks = sorted((ROOT / "files/dicts").glob("*.txt"))
+    html = html.replace("@@deck_count@@", str(len(decks)))
     total = 0
-    for deck in sorted((ROOT / "files/dicts").glob("*.txt")):
+    for deck in decks:
         marker = f"@@{deck.stem}@@"
         if marker not in html:
             raise ValueError(f"Missing installer entry for {deck.name}")
