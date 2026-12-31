@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1005 405" width="402" height="162">
+  <!-- Face dimensions in tenths of a millimetre, based on Flipper Devices' F7B9C6
+       body drawing. The live HTML screen is aligned to the 320 x 160 cutout. -->
+  <defs>
+    <linearGradient id="rim" x2=".1" y2="1">
+      <stop stop-color="#f0ede5"/><stop offset=".23" stop-color="#dedbd3"/>
+      <stop offset=".84" stop-color="#cbc8c1"/><stop offset="1" stop-color="#b0aca3"/>
+    </linearGradient>
+    <linearGradient id="polymer" x2=".28" y2="1">
+      <stop stop-color="#fff"/><stop offset=".52" stop-color="#fafaf8"/><stop offset="1" stop-color="#efefeb"/>
+    </linearGradient>
+    <linearGradient id="inset" x2=".08" y2="1">
+      <stop stop-color="#bbb8b3"/><stop offset=".28" stop-color="#dedcd7"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="panel" x2=".34" y2="1">
+      <stop stop-color="#f3f3f1"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="socket" x2="0" y2="1">
+      <stop stop-color="#a4a099"/><stop offset=".18" stop-color="#d8d7d2"/><stop offset=".88" stop-color="#eaeae6"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="orange" x2=".1" y2="1">
+      <stop stop-color="#ffac59"/><stop offset=".15" stop-color="#ff9642"/><stop offset="1" stop-color="#fa7626"/>
+    </linearGradient>
+    <linearGradient id="keyrim" x2="0" y2="1">
+      <stop stop-color="#ffcb86"/><stop offset=".23" stop-color="#ffab58"/>
+      <stop offset=".65" stop-color="#e9681f"/><stop offset="1" stop-color="#bc5215"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".1" y2="1">
+      <stop stop-color="#373432"/><stop offset=".45" stop-color="#201f1d"/><stop offset="1" stop-color="#131211"/>
+    </linearGradient>
+    <radialGradient id="led" cx=".35" cy=".3" r=".75">
+      <stop stop-color="#fff"/><stop offset=".6" stop-color="#ecebe7"/><stop offset="1" stop-color="#a39f97"/>
+    </radialGradient>
+    <path id="arrow" d="M0 -84 Q1 -84 2 -82 L15 -59 Q16 -56 13 -56 H-13 Q-16 -56 -15 -59 L-2 -82 Q-1 -84 0 -84Z"/>
+    <g id="direction">
+      <use href="#arrow" fill="#ffbb72" y="2.4"/>
+      <use href="#arrow" fill="#d36019" stroke="#c95917" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <!-- Two moulded parts and the recessed faceplate. -->
+  <path fill="url(#rim)" stroke="#aba69d" stroke-width="2.5" d="M195 2 H845 Q882 2 904 34 L986 151 Q1002 174 1002 202 V340 Q1002 402 942 402 H149 Q109 402 86 371 L10 262 Q-9 236 13 205 L140 28 Q158 2 195 2Z"/>
+  <path fill="url(#polymer)" stroke="#fff" stroke-width="3" d="M197 9 H844 Q880 9 898 38 L978 152 Q994 174 994 200 V338 Q994 391 941 391 H150 Q112 391 93 363 L18 256 Q2 234 22 207 L145 34 Q162 9 197 9Z"/>
+  <path fill="none" stroke="#aaaba6" stroke-width="3.4" stroke-linecap="round" d="M93 95L18 201 M997 203v85 M709 398h139 M944 397q22 0 37-14"/>
+  <path fill="url(#inset)" d="M269 30H823 Q851 30 867 52L956 178Q967 193 967 213V296 Q967 325 935 325 H196 Q166 325 153 306L115 251Q103 233 116 215L226 57Q244 30 269 30Z"/>
+  <path fill="url(#panel)" d="M269 37H822Q846 37 861 58L950 183Q960 196 960 214V294Q960 317 934 317H197Q172 317 161 301L122 246Q113 233 123 219L233 61Q249 37 269 37Z"/>
+  <!-- Display window, unlit LED and keys. -->
+  <rect x="247" y="49" width="376" height="224" rx="28" fill="#a39f98"/>
+  <rect x="250" y="52" width="370" height="218" rx="25" fill="url(#glass)" stroke="#56534f" stroke-width="2"/>
+  <rect x="268" y="73" width="334" height="174" rx="5" fill="#ffae36" stroke="#120e0a" stroke-width="3"/>
+  <circle cx="650" cy="261" r="8" fill="url(#led)" stroke="#b7b4af" stroke-width="2"/>
+  <path fill="url(#socket)" stroke="#d8d6d1" stroke-width="2" d="M755 275 A114 114 0 1 1 848 95 L928 211 A40 40 0 0 1 895 275Z"/>
+  <g transform="translate(755 161)">
+    <circle r="106" fill="#796453"/>
+    <circle r="103" fill="#bc541c"/>
+    <circle cy="-2" r="100" fill="url(#orange)" stroke="url(#keyrim)" stroke-width="6"/>
+    <use href="#direction"/><use href="#direction" transform="rotate(90)"/>
+    <use href="#direction" transform="rotate(180)"/><use href="#direction" transform="rotate(270)"/>
+    <circle r="39" fill="#ffaf68"/>
+    <circle cy="-1" r="37" fill="#994513"/>
+    <circle cy="-1" r="32" fill="url(#orange)" stroke="url(#keyrim)" stroke-width="4"/>
+  </g>
+  <g transform="translate(895 234)">
+    <circle r="34" fill="#7d6757"/>
+    <circle r="30" cy="-1" fill="url(#orange)" stroke="url(#keyrim)" stroke-width="4"/>
+    <path fill="#bd531d" d="M-17 -9L-7 -15V-11H6A12.5 12.5 0 0 1 6 14H-7V10H6A8.5 8.5 0 0 0 6 -7H-7V-3Z"/>
+  </g>
+  <!-- Angular lettering moulded into the lower lip. -->
+  <g transform="translate(350 339) skewX(-24)" fill="none" stroke="#f67b28" stroke-width="6.5" stroke-linejoin="bevel">
+    <path d="M0 42V3H43 M1 17H34 M55 0V31H88 M101 0V34 M117 42V3H156L146 17H117 M166 42V3H205L195 17H166 M254 3H216V31H254 M216 17H248 M266 34V3H305L295 17H273L300 41"/>
+  </g>
+</svg>

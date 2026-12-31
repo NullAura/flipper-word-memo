@@ -1,0 +1,27 @@
+Word Memo 2.0.0  ·  Windows / macOS / Linux
+
+1. 解压整个文件夹，在电脑上用 Chrome 或 Edge 打开 Word-Memo.html。
+2. 用数据线连接 Flipper Zero，退出设备当前应用和电脑上的 qFlipper。
+3. 点「连接并安装」，在浏览器中选中 Flipper Zero。完成后到 Apps → Tools 打开 Word Memo。
+4. 在同一页面拖入词表，检查预览后发送到设备或保存为 TXT。内置三套考试词库，可先直接使用。
+
+设备上按 OK 看释义，左右切词，上键标为已会，下键加入生词，长按 OK 打开复习菜单。
+在词库列表长按 OK 可刷新。词表仅在本机处理，安装不刷固件。
+
+手动安装
+按设备固件选择 sd/ 下的一个文件夹，把其中的 apps/Tools/word_memo.fap 复制到 SD 卡对应位置。
+官方 1.5.1 用 official-1.5.1（API 88.2），Momentum 012 用 mntm-012（API 87.1），
+Momentum 009 和 009CN 用 mntm-009（API 79.2）。更新前先备份旧文件。
+个人词库的路径是 SD 卡根目录下的 apps_data/word_memo/dicts/，每个文件一份词库。
+示例 words.txt.example 可以直接拖进 Word-Memo.html。
+
+可选命令行工具需要 Python 3.9+。在解压后的目录中执行
+python3 tools/import_dict.py words.txt.example -o my_words.txt --strict
+Windows 也可以用 py -3 替换 python3。导入词典.command 仅供 Mac 用户使用。
+
+English quick start
+Extract the ZIP. Open Word-Memo.html in desktop Chrome or Edge, connect the Flipper
+over USB and close qFlipper and any running app. Click the orange install button
+and select the device. Open Apps > Tools > Word Memo. For manual installation,
+copy the matching sd/<firmware>/apps/Tools/word_memo.fap to apps/Tools/ on the SD.
+Custom lists use UTF-8 word|meaning lines in apps_data/word_memo/dicts/*.txt.

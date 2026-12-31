@@ -48,6 +48,8 @@ fi
 mkdir -p "$FW_ROOT/$APP_SRC"
 
 rsync -a --delete \
+    --exclude '.git' \
+    --exclude '__pycache__' \
     --exclude '.venv-ufbt' \
     --exclude '.vscode' \
     --exclude 'dist' \

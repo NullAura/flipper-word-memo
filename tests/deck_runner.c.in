@@ -1,0 +1,95 @@
+#include "wm_deck.h"
+#include "wm_utf8.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static void test_decoder(void) {
+    const char* text = "Aç中🦊";
+    assert(wm_utf8_next(&text) == 'A');
+    assert(wm_utf8_next(&text) == 0xE7);
+    assert(wm_utf8_next(&text) == 0x4E2D);
+    assert(wm_utf8_next(&text) == 0x1F98A);
+    const char* end = text;
+    assert(wm_utf8_next(&text) == 0 && text == end);
+    const char* bad[] = {"\x80", "\xC0\x80", "\xED\xA0\x80", "\xE0\x9F\xBF", "\xF4\x90\x80\x80",
+                         "\xF0\x80\x80\x80", "\xF0\x9F\xA6", "\xE6", "\xFF"};
+    for(size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        text = bad[i];
+        assert(wm_utf8_next(&text) == UINT32_MAX && text == bad[i] + 1);
+    }
+}
+
+int main(int argc, char** argv) {
+    assert(argc == 2);
+    test_decoder();
+    Storage storage = {0};
+    WmDeck* deck = wm_deck_alloc(&storage);
+    WmEntry entry = {0};
+
+    assert(!wm_deck_open(deck, ""));
+    assert(storage.opens == 0);
+    assert(wm_deck_open(deck, argv[1]));
+    storage.fail_read = true;
+    WmScanResult status = wm_deck_scan(deck);
+    if(storage.reads) assert(status == WmScanError);
+    storage.fail_read = false;
+
+    assert(wm_deck_open(deck, argv[1]));
+    wm_deck_scan(deck);
+    wm_deck_close(deck);
+    assert(!wm_deck_read(deck, 0, &entry));
+    assert(storage.opens == 0 && wm_deck_count(deck) == 0);
+
+    assert(wm_deck_open(deck, argv[1]));
+    uint8_t percent = 0;
+    do {
+        size_t reads = storage.reads;
+        status = wm_deck_scan(deck);
+        assert(storage.reads - reads <= 1);
+        assert(percent <= wm_deck_percent(deck));
+        percent = wm_deck_percent(deck);
+        assert(percent <= 100);
+        if(status != WmScanDone) assert(!wm_deck_read(deck, 0, &entry));
+    } while(status == WmScanMore);
+    assert(wm_deck_scan(deck) == status);
+    assert(storage.seeks == 0);
+    if(status == WmScanFull) {
+        assert(wm_deck_count(deck) == WM_DECK_MAX);
+        puts("full");
+    } else {
+        assert(status == WmScanDone && percent == 100);
+        size_t count = wm_deck_count(deck);
+        printf("%zu %zu %u\n", count, wm_deck_skipped(deck), wm_deck_fingerprint(deck));
+        assert(!wm_deck_read(deck, count, &entry));
+
+        if(count > 512) {
+            /* A seek to the first record is necessary after these multi-block scans. */
+            storage.fail_seek = true;
+            assert(!wm_deck_read(deck, 0, &entry));
+            storage.fail_seek = false;
+            storage.fail_read = true;
+            assert(!wm_deck_read(deck, 0, &entry));
+            storage.fail_read = false;
+        }
+
+        for(size_t i = 0; i < count; i++) {
+            assert(wm_deck_read(deck, i, &entry));
+            if(i == 0 && count > 512) {
+                size_t reads = storage.reads;
+                assert(wm_deck_read(deck, 0, &entry));
+                assert(storage.reads == reads);
+            }
+            printf("%s|%s\n", entry.word, entry.meaning);
+        }
+        for(size_t i = count; i; i -= i > 17 ? 17 : i) {
+            assert(wm_deck_read(deck, i - 1, &entry));
+            printf("%s|%s\n", entry.word, entry.meaning);
+        }
+        assert(wm_deck_percent(deck) == 100);
+    }
+    wm_deck_free(deck);
+    assert(storage.opens == 0);
+    return 0;
+}

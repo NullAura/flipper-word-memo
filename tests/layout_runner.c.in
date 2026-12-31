@@ -1,0 +1,95 @@
+#include "wm_font.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Each line carries its cell count followed by the pixels sent to canvas_draw_xbm. */
+static void emit(const WmLine* line) {
+    assert(line->cells <= WM_COLUMNS);
+    putchar(line->cells);
+    fwrite(line->bits, 16, line->cells, stdout);
+}
+
+static void render_pages(WmFont* font, const char* text) {
+    WmLine lines[2];
+    size_t count = wm_pages(text);
+    for(size_t i = 0; i < count; ++i) {
+        wm_page(font, lines, text, i);
+        emit(&lines[0]);
+        emit(&lines[1]);
+    }
+    wm_page(font, lines, text, count);
+    assert(!lines[0].cells && !lines[1].cells);
+}
+
+static void check_cache(WmFont* font, Storage* sd) {
+    const char* text = "abcdefghijklmnopABCDEFGHIJKLMNOP汉汉";
+    WmLine lines[2];
+    size_t reads = sd->reads, seeks = sd->seeks;
+    assert(wm_pages(text) == 2);
+    assert(sd->reads == reads && sd->seeks == seeks);
+
+    /* Jumping to page two should fetch just its one distinct character. */
+    wm_page(font, lines, text, 1);
+    assert(lines[0].cells == 4 && lines[1].cells == 0);
+    assert(sd->reads == reads + 1 && sd->seeks == seeks + 1);
+    wm_label(font, lines, "汉 汉", 5);
+    assert(lines[0].cells == 5);
+    assert(sd->reads == reads + 1 && sd->seeks == seeks + 1);
+
+    wm_page(font, lines, text, 0);
+    reads = sd->reads;
+    seeks = sd->seeks;
+    wm_page(font, lines, text, 1);
+    wm_page(font, lines, text, 0);
+    assert(sd->reads == reads && sd->seeks == seeks);
+}
+
+int main(int argc, char** argv) {
+    assert(argc >= 2);
+    Storage sd = {0};
+    WmFont* font = wm_font_open(&sd);
+    if(!strcmp(argv[1], "bad_asset")) {
+        assert(!wm_font_ok(font));
+    } else {
+        assert(wm_font_ok(font));
+        WmLine lines[2];
+        if(!strcmp(argv[1], "pages")) {
+            assert(argc == 3);
+            render_pages(font, argv[2]);
+        } else if(!strcmp(argv[1], "bulk")) {
+            char text[1024];
+            while(fgets(text, sizeof(text), stdin)) {
+                text[strcspn(text, "\n")] = 0;
+                render_pages(font, text);
+                putchar(0xFF);
+            }
+        } else if(!strcmp(argv[1], "label")) {
+            assert(argc == 4);
+            wm_label(font, lines, argv[2], strtoul(argv[3], NULL, 10));
+            emit(&lines[0]);
+        } else if(!strcmp(argv[1], "cache")) {
+            check_cache(font, &sd);
+        } else {
+            sd.fail_read = !strcmp(argv[1], "fail_read");
+            sd.fail_seek = !strcmp(argv[1], "fail_seek");
+            if(!strcmp(argv[1], "short_read")) {
+                /* Fill the cache first, then force a partially overwritten slot. */
+                assert(argc == 3);
+                for(size_t i = 0; i < wm_pages(argv[2]); ++i) wm_page(font, lines, argv[2], i);
+                sd.short_read_at = sd.reads + 1;
+            }
+            assert(sd.fail_read || sd.fail_seek || sd.short_read_at);
+            wm_page(font, lines, "汉", 0);
+            assert(!wm_font_ok(font));
+            emit(&lines[0]);
+            if(sd.short_read_at) render_pages(font, argv[2]);
+        }
+        if(!sd.fail_read && !sd.fail_seek && !sd.short_read_at) assert(wm_font_ok(font));
+    }
+    wm_font_free(font);
+    assert(!sd.opens);
+    return 0;
+}

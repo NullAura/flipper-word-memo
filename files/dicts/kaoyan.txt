@@ -719,7 +719,7 @@ module|组件，模块，模件 (航天器的)舱
 moon|(加the)月球，月亮 卫星
 among|在…之中 在一群(组)之中 于…之间
 ceremony|典礼,仪式;礼节,礼仪
-common|普通的 共同的 一般的 n.公有地
+common|普通的 共同的 一般的 n.公有地
 commonplace|普通的n.寻常的事物，平庸的东西
 commonwealth|共和国,联邦,共同体
 demonstrate|论证,证实;演示,说明

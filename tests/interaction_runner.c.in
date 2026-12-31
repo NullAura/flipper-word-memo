@@ -1,0 +1,208 @@
+/* Use real static handlers, dictionary, progress and font code, without starting the RTOS. */
+#include "word_memo.c"
+
+void wm_draw(Canvas* canvas, const WmFrame* frame) {
+    UNUSED(canvas);
+    UNUSED(frame);
+    abort(); /* The host tests stop at frame publication. */
+}
+
+static Storage storage;
+static App app;
+
+static void check_frame(void) {
+    redraw(&app);
+    assert(app.published.screen == app.screen);
+    if(app.screen == WmQuestion || app.screen == WmAnswer) {
+        assert(app.index < app.progress.count && app.page < app.pages);
+    }
+}
+
+static void key(InputKey k, InputType type) {
+    InputEvent event = {.key = k, .type = type};
+    assert(handle(&app, &event));
+    check_frame();
+}
+
+#define tap(k) key(InputKey##k, InputTypeShort)
+#define hold(k) key(InputKey##k, InputTypeLong)
+
+static void open_list(size_t custom) {
+    assert(app.screen == WmLibrary);
+    while(app.selected != COUNT_OF(builtin) + custom) tap(Down);
+    tap(Ok);
+    assert(app.screen == WmLoading);
+    while(app.screen == WmLoading) {
+        if(scan(&app)) check_frame();
+    }
+}
+
+static void choose(size_t option) {
+    hold(Ok);
+    assert(app.screen == WmOptions);
+    while(app.option != option) tap(Down);
+    tap(Ok);
+}
+
+static void test_library(void) {
+    assert(app.lists == COUNT_OF(builtin) + 3);
+    assert(!strcmp(app.custom[0], "A.txt") && !strcmp(app.custom[1], "b.TSV"));
+    tap(Up);
+    assert(app.selected == app.lists - 1);
+    tap(Down);
+    tap(Right);
+    assert(app.screen == WmImport);
+    tap(Back);
+    assert(app.screen == WmLibrary);
+    tap(Right);
+    FILE* added = fopen(CUSTOM_DIR "/z.txt", "wb");
+    assert(added && !fclose(added));
+    tap(Ok);
+    assert(app.screen == WmLibrary && app.lists == COUNT_OF(builtin) + 4);
+    hold(Ok);
+    while(app.selected != COUNT_OF(builtin)) tap(Down);
+    tap(Ok);
+    scan(&app);
+    assert(app.screen == WmLoading);
+    tap(Back);
+    assert(app.screen == WmLibrary && !wm_deck_count(app.deck));
+    open_list(1);
+    assert(app.screen == WmNotice && wm_deck_skipped(app.deck) == 1);
+    tap(Ok);
+    assert(app.screen == WmQuestion && !strcmp(app.entry.meaning, "小鸟"));
+    tap(Back);
+    open_list(2);
+    assert(app.screen == WmNotice);
+    tap(Back);
+    assert(app.screen == WmLibrary);
+}
+
+static void test_study(void) {
+    open_list(0);
+    assert(app.screen == WmQuestion && app.pages == 2 && !app.page);
+    tap(Ok);
+    assert(app.screen == WmQuestion && app.page == 1);
+    tap(Ok);
+    assert(app.screen == WmAnswer && !app.page && app.pages == 3);
+    tap(Ok);
+    tap(Ok);
+    assert(app.screen == WmAnswer && app.page == 2);
+    hold(Ok);
+    tap(Back);
+    assert(app.screen == WmAnswer && app.page == 2);
+    tap(Ok);
+    assert(app.screen == WmQuestion && !app.page);
+    tap(Left);
+    assert(app.index == 3);
+    key(InputKeyRight, InputTypeRepeat);
+    assert(app.index == 0 && !app.page);
+    key(InputKeyDown, InputTypeRepeat);
+    assert(!app.progress.again && !app.index);
+    tap(Down);
+    tap(Up);
+    assert(app.index == 2 && app.progress.again == 1 && app.progress.known == 1);
+    tap(Back);
+    open_list(0);
+    assert(app.index == 2 && app.progress.again == 1 && app.progress.known == 1);
+    choose(4);
+    assert(app.screen == WmConfirm);
+    tap(Ok);
+    assert(app.screen == WmConfirm && app.progress.again == 1);
+    hold(Ok);
+    assert(app.screen == WmQuestion && !app.index && !app.progress.known && !app.progress.again);
+}
+
+static void test_filters(void) {
+    open_list(0);
+    tap(Down);
+    tap(Up);
+    tap(Down);
+    assert(app.progress.cursor == 3);
+    choose(1);
+    assert(app.filter == WmAgain && !app.index);
+    tap(Right);
+    assert(app.index == 2 && app.progress.cursor == 3);
+    tap(Up);
+    assert(app.index == 0 && app.progress.again == 1);
+    tap(Up);
+    assert(app.screen == WmNotice && app.filter == WmAll && !app.progress.again);
+    tap(Ok);
+    assert(app.screen == WmQuestion && app.index == 3);
+    choose(1);
+    assert(app.screen == WmNotice);
+    tap(Ok);
+    assert(app.screen == WmOptions);
+    tap(Down);
+    tap(Ok);
+    assert(app.filter == WmNew && app.index == 3);
+    tap(Down);
+    assert(app.screen == WmNotice && !wm_total(&app.progress, WmNew));
+    tap(Ok);
+    assert(app.filter == WmAll && app.index == 3);
+}
+
+static void test_jump(void) {
+    tap(Ok); /* First bundled dictionary. */
+    while(app.screen == WmLoading) scan(&app);
+    assert(app.screen == WmQuestion && app.progress.count > 1000);
+    choose(3);
+    assert(app.screen == WmJump && !app.jump);
+    tap(Left);
+    assert(app.jump == app.progress.count - 1);
+    key(InputKeyRight, InputTypeRepeat);
+    assert(!app.jump);
+    tap(Up);
+    assert(app.jump == 100 && !app.progress.cursor);
+    hold(Ok);
+    key(InputKeyOk, InputTypeRepeat);
+    assert(app.screen == WmJump && app.jump == 100 && !app.progress.cursor);
+    tap(Back);
+    assert(app.screen == WmOptions);
+    tap(Back);
+    assert(app.screen == WmQuestion && !app.index);
+    choose(3);
+    tap(Up);
+    tap(Right);
+    tap(Ok);
+    assert(app.screen == WmQuestion && app.index == 101 && app.progress.cursor == 101);
+}
+
+static void test_save(void) {
+    open_list(0);
+    tap(Down);
+    storage.fail_rename = true;
+    tap(Back);
+    assert(app.screen == WmNotice && app.save_failed && app.progress.dirty);
+    tap(Ok);
+    assert(app.screen == WmNotice && app.progress.dirty);
+    storage.fail_rename = false;
+    tap(Ok);
+    assert(app.screen == WmLibrary && !app.progress.dirty);
+    open_list(0);
+    assert(app.index == 1 && app.progress.again == 1);
+    tap(Up);
+    InputEvent exit_event = {.key = InputKeyBack, .type = InputTypeLong};
+    assert(!handle(&app, &exit_event) && !app.progress.dirty);
+    WmProgress restored;
+    assert(wm_progress_load(&restored, &storage, app.path, app.progress.fingerprint, 4));
+    assert(restored.cursor == 2 && restored.known == 1 && restored.again == 1);
+}
+
+int main(int argc, char** argv) {
+    assert(argc == 2);
+    app.storage = &storage;
+    app.deck = wm_deck_alloc(&storage);
+    app.font = wm_font_open(&storage);
+    refresh(&app);
+    check_frame();
+    if(!strcmp(argv[1], "library")) test_library();
+    else if(!strcmp(argv[1], "study")) test_study();
+    else if(!strcmp(argv[1], "filters")) test_filters();
+    else if(!strcmp(argv[1], "jump")) test_jump();
+    else if(!strcmp(argv[1], "save")) test_save();
+    else abort();
+    wm_font_free(app.font);
+    wm_deck_free(app.deck);
+    assert(!storage.opens);
+    return 0;
+}

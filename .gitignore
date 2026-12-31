@@ -8,3 +8,5 @@ dist/*
 .env
 .ufbt
 .venv-ufbt
+
+__pycache__/

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Word Memo · 安装与词典导入</title>
+<style>@@style.css@@</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+<symbol viewBox="0 0 24 24" id="book"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v15M6 9h3M15 9h3M6 13h3M15 13h3"/></symbol>
+<symbol viewBox="0 0 24 24" id="usb"><path d="M12 21V3m-3 3 3-3 3 3m-3 12-6-5v-3m6 5 6-4V8"/><circle cx="6" cy="9" r="1.5"/><path d="M17 6h2v2h-2z"/><circle cx="12" cy="20" r="1.5"/></symbol>
+<symbol viewBox="0 0 24 24" id="upload"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+<symbol viewBox="0 0 24 24" id="download"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol viewBox="0 0 24 24" id="arrow"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+</svg>
+<div class="wrap">
+<header><div class="brand"><span class="logo"><svg><use href="#book"/></svg></span>Word Memo <span class="ver">v@@version@@</span></div><div class="privacy"><i></i> 离线工具 · 文件仅在本机处理</div></header>
+<main>
+<section class="setup">
+<div class="intro">
+<div class="kicker">Flipper Zero · USB 安装</div>
+<h1>安装 Word Memo</h1>
+<p>用数据线连接设备，退出当前应用并关闭电脑上的 qFlipper。安装时会自动匹配固件，保留个人词库和进度。</p>
+<div class="actions">
+<button id="install" class="primary"><svg><use href="#usb"/></svg>连接并安装</button>
+<button id="manualToggle" aria-controls="manual" aria-expanded="false" class="link">手动安装 <span class="chevron">⌄</span></button>
+</div>
+</div>
+<button class="product" id="enlarge" aria-haspopup="dialog" aria-label="放大查看真机画面">
+<span class="unit"><span class="screen"><img src="data:image/png;base64,@@sensible@@" width="128" height="64" alt="sensible，可感觉的，明智的"></span></span>
+<span class="caption"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg>查看真机画面</span>
+</button>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+<div class="title"><h3 id="galleryTitle">Flipper Zero 真机画面</h3><button id="closeGallery" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6"/></svg></button></div>
+<div class="display">
+<img src="data:image/png;base64,@@sensible@@" alt="sensible 的单行释义">
+<img src="data:image/png;base64,@@answer@@" alt="act 的双行释义" hidden>
+<img src="data:image/png;base64,@@question@@" alt="单词卡" hidden>
+<img src="data:image/png;base64,@@library@@" alt="词库列表" hidden>
+</div>
+<div class="switches" role="group" aria-label="切换画面">
+<button aria-pressed="true">短释义</button><button aria-pressed="false">长释义</button><button aria-pressed="false">单词</button><button aria-pressed="false">词库</button>
+</div>
+</dialog>
+</section>
+<p id="unsupported" class="info" hidden>当前浏览器无法直连 USB。请用桌面版 Chrome 或 Edge 打开本文件，或选择手动安装。词典转换仍可使用。</p>
+<div id="installStatus" role="status" hidden></div>
+<div id="manual" hidden>
+<h3>选择设备固件，保存对应的应用</h3>
+<div id="versions"></div>
+<p>用 qFlipper 或读卡器将下载的文件复制到 SD 卡的 <code>apps/Tools/word_memo.fap</code>。请保持文件名不变，替换前先备份旧版。</p>
+</div>
+<section class="import">
+<div class="title"><h2>导入个人词典</h2><button id="example" class="link">试用示例 <svg><use href="#arrow"/></svg></button></div>
+<input id="pick" type="file" multiple hidden>
+<button id="drop" type="button"><span class="fileIcon"><svg><use href="#upload"/></svg></span>
+<span><strong>将词表拖到这里，或<span class="browse">选择文件</span></strong>
+<small>TXT · CSV · TSV · JSON　支持多个文件合并</small></span></button>
+<div class="settings">
+<label>文件编码 <select id="encoding"><option value="utf-8">UTF-8</option><option value="gb18030">GBK / GB18030</option><option value="big5">Big5</option></select></label>
+<label><input type="checkbox" id="fold">合并时忽略大小写</label>
+</div>
+<div id="result" hidden>
+<div class="title"><div><small id="sources"></small><h3 id="summary" aria-live="polite"></h3></div><button class="link" id="clear">清除</button></div>
+<div id="errors" role="alert" hidden></div>
+<div id="warning" class="info" hidden></div>
+<div id="preview" hidden><table><thead><tr><th>单词</th><th>释义</th></tr></thead><tbody></tbody></table></div>
+<div class="export">
+<label class="filename"><input id="name" aria-label="词典文件名" value="my_words" autocomplete="off" spellcheck="false">.txt</label>
+<button id="save" class="outline"><svg><use href="#download"/></svg>保存 TXT</button>
+<button id="send" class="primary"><svg><use href="#usb"/></svg>发送到 Flipper</button>
+</div>
+<div role="status" id="sendStatus" hidden></div>
+</div>
+<details><summary>词表格式与存放位置</summary>
+<p>每行一组单词和释义，用竖线或制表符分隔。CSV 可以使用 word 和 meaning 表头，JSON 支持词义映射或含 name、trans 的对象列表。</p>
+<pre>novel|小说；新颖的
+look up|查阅；抬头看</pre>
+<p>每份词库最多 16,384 条。词头限 95 字节，释义限 511 字节。USB 发送请使用英文文件名，中文文件名请手动复制到 SD 卡的 <code>apps_data/word_memo/dicts/</code>。</p>
+<p>请先退出设备当前应用和 qFlipper。设备上有同名词典时，请换名发送。重新打开 Word Memo 或在词库页长按 OK 刷新。</p>
+</details>
+</section>
+</main>
+<footer>Windows　 /　 macOS　 /　 Linux <span>USB 直连使用桌面版 Chrome 或 Edge</span></footer>
+</div>
+<script type="application/json" id="bundle">@@payload@@</script>
+<script>@@dictionary.js@@</script>
+<script>@@device.js@@</script>
+<script>@@app.js@@</script>
+</body></html>

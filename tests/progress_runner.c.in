@@ -1,0 +1,143 @@
+#include "wm_progress.h"
+
+#include <assert.h>
+#include <string.h>
+
+static Storage storage;
+static WmProgress p;
+static const char* path;
+static uint32_t fingerprint;
+static size_t count;
+
+static bool load(void) {
+    bool ok = wm_progress_load(&p, &storage, path, fingerprint, count);
+    assert(storage.opens == 0 && !p.dirty);
+    assert(p.count == count && p.fingerprint == fingerprint);
+    return ok;
+}
+
+static void check_empty(void) {
+    assert(!p.cursor && !p.known && !p.again);
+    assert(wm_total(&p, WmAll) == count && wm_total(&p, WmNew) == count);
+    assert(wm_step(&p, 0, WmAgain, true) == count);
+    assert(wm_step(&p, 0, WmKnown, false) == count);
+    for(size_t i = 0; i < count; i++) assert(wm_get_mark(&p, i) == WmNew);
+}
+
+static void check_saved(void) {
+    assert(count == 9 && p.cursor == 7);
+    assert(wm_total(&p, WmKnown) == 2 && wm_total(&p, WmAgain) == 2);
+    assert(wm_total(&p, WmNew) == 5);
+    assert(wm_step(&p, 8, WmAll, true) == 0 && wm_step(&p, 0, WmAll, false) == 8);
+    assert(wm_step(&p, 6, WmKnown, true) == 0 && wm_step(&p, 0, WmKnown, false) == 6);
+    assert(wm_step(&p, 5, WmAgain, true) == 8 && wm_step(&p, 5, WmAgain, false) == 8);
+    assert(wm_step(&p, 7, WmNew, true) == 1 && wm_step(&p, 1, WmNew, false) == 7);
+    for(size_t i = 0; i < count; i++) {
+        WmMark expected = (i == 0 || i == 6) ? WmKnown :
+                          (i == 5 || i == 8) ? WmAgain : WmNew;
+        assert(wm_get_mark(&p, i) == expected);
+    }
+    wm_set_mark(&p, 6, WmKnown);
+    assert(!p.dirty && p.known == 2);
+}
+
+static void seed(void) {
+    assert(load() && count == 9);
+    check_empty();
+    p.cursor = 7;
+    wm_set_mark(&p, 0, WmKnown);
+    wm_set_mark(&p, 5, WmKnown);
+    wm_set_mark(&p, 5, WmAgain);
+    assert(p.dirty && p.known == 1 && p.again == 1);
+    assert(wm_step(&p, 5, WmAgain, true) == 5);
+    wm_set_mark(&p, 5, WmNew);
+    assert(p.again == 0 && wm_step(&p, 5, WmAgain, true) == count);
+    wm_set_mark(&p, 5, WmAgain);
+    wm_set_mark(&p, 6, WmKnown);
+    wm_set_mark(&p, 8, WmAgain);
+    assert(wm_progress_save(&p, &storage) && !p.dirty);
+    check_saved();
+    size_t writes = storage.writes;
+    assert(wm_progress_save(&p, &storage) && storage.writes == writes);
+}
+
+static void test_read_errors(void) {
+    Storage faults[] = {
+        {.fail_open = true}, {.fail_read = true}, {.short_read_at = 1}, {.short_read_at = 2}};
+    for(size_t i = 0; i < sizeof(faults) / sizeof(faults[0]); i++) {
+        storage = faults[i];
+        assert(!load());
+        check_empty();
+        assert(wm_progress_save(&p, &storage) && storage.writes == 0);
+    }
+}
+
+static void test_write_errors(void) {
+    Storage faults[] = {
+        {.fail_mkdir = true}, {.fail_open = true}, {.short_write_at = 1}, {.short_write_at = 2},
+        {.fail_sync = true}, {.fail_close = true}, {.fail_rename = true}};
+    for(size_t i = 0; i < sizeof(faults) / sizeof(faults[0]); i++) {
+        assert(load());
+        check_saved();
+        wm_set_mark(&p, 8, WmKnown);
+        p.cursor = 0;
+        assert(!wm_progress_save(&p, &faults[i]));
+        assert(faults[i].opens == 0 && p.dirty && p.known == 3 && p.again == 1);
+    }
+    WmProgress previous;
+    assert(wm_progress_load(&previous, &storage, path, fingerprint, count));
+    assert(previous.cursor == 7 && wm_get_mark(&previous, 8) == WmAgain);
+    assert(wm_progress_save(&p, &storage) && !p.dirty);
+    assert(load() && p.cursor == 0 && p.known == 3 && p.again == 1);
+    assert(wm_get_mark(&p, 8) == WmKnown);
+}
+
+static void test_full(void) {
+    assert(load() && count == WM_DECK_MAX);
+    for(size_t i = 0; i < count; i++) wm_set_mark(&p, i, i % 3);
+    p.cursor = count - 1;
+    assert(wm_progress_save(&p, &storage));
+    assert(load() && p.cursor == count - 1 && p.known == count / 3 && p.again == count / 3);
+    for(size_t i = 0; i < count; i++) assert(wm_get_mark(&p, i) == i % 3);
+}
+
+int main(int argc, char** argv) {
+    assert(argc == 3);
+    path = argv[2];
+    WmDeck* deck = wm_deck_alloc(&storage);
+    assert(wm_deck_open(deck, path));
+    while(wm_deck_scan(deck) == WmScanMore) {}
+    assert(wm_deck_scan(deck) == WmScanDone);
+    count = wm_deck_count(deck);
+    fingerprint = wm_deck_fingerprint(deck);
+    wm_deck_free(deck);
+    if(!strcmp(argv[1], "seed")) {
+        seed();
+    } else if(!strcmp(argv[1], "resume")) {
+        assert(load());
+        check_saved();
+    } else if(!strcmp(argv[1], "clear")) {
+        assert(load());
+        wm_progress_clear(&p);
+        assert(p.dirty);
+        check_empty();
+        assert(wm_progress_save(&p, &storage));
+    } else if(!strcmp(argv[1], "fresh")) {
+        assert(load());
+        check_empty();
+    } else if(!strcmp(argv[1], "corrupt")) {
+        assert(!load());
+        check_empty();
+        assert(wm_progress_save(&p, &storage) && storage.writes == 0);
+    } else if(!strcmp(argv[1], "read_errors")) {
+        test_read_errors();
+    } else if(!strcmp(argv[1], "write_errors")) {
+        test_write_errors();
+    } else if(!strcmp(argv[1], "full")) {
+        test_full();
+    } else {
+        assert(false);
+    }
+    assert(!storage.opens);
+    return 0;
+}
