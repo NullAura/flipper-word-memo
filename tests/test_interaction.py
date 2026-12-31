@@ -30,16 +30,47 @@ class InteractionTests(unittest.TestCase):
             (lists / ".hidden.txt").touch()
             (lists / "ignore.csv").touch()
             (lists / "folder.txt").mkdir()
-            (lists / "c.txt").write_bytes(b"bad row\n")
-            (lists / "b.TSV").write_text("bad row\nbird\t小鸟\r\n", encoding="utf-8")
-            (lists / "A.txt").write_text(
-                "#" + "x" * 3000 + "\n" + "a" * 42 + "|" + "释义" * 20 +
-                "\nwater|水\napple|苹果\nbook|书\n", encoding="utf-8"
-            )
-            subprocess.run([self.runner, name], cwd=root, check=True, timeout=5)
+            if name in ("capacity", "overflow"):
+                files = [f"list{i:02}.txt" for i in range(31)] + ["词" * 30 + "z.txt"]
+                if name == "overflow":
+                    files.append("extra.tsv")
+                for filename in reversed(files):
+                    (lists / filename).write_text(filename + "|测试\n", encoding="utf-8")
+            elif name == "jump":
+                (lists / "large.txt").write_bytes(b"word|entry\n" * 1100)
+            elif name != "bundled":
+                (lists / "c.txt").write_bytes(b"bad row\n")
+                (lists / "b.TSV").write_text("bad row\nbird\t小鸟\r\n", encoding="utf-8")
+                (lists / "A.txt").write_text(
+                    "#" + "x" * 3000 + "\n" + "a" * 42 + "|" + "释义" * 20 +
+                    "\nwater|水\napple|苹果\nbook|书\n", encoding="utf-8"
+                )
+            return subprocess.check_output([self.runner, name], cwd=root, timeout=5, text=True)
+
+    def test_every_bundled_file_can_be_opened_from_the_menu(self):
+        opened = [row.split("\t") for row in self.scenario("bundled").splitlines()]
+        expected = {}
+        for path in (ROOT / "files/dicts").glob("*.txt"):
+            rows = path.read_text(encoding="utf-8-sig").splitlines()
+            expected[path.relative_to(ROOT).as_posix()] = str(sum(
+                1 for row in rows if row.strip() and not row.lstrip().startswith("#")
+            ))
+        self.assertEqual(len(opened), len(expected))
+        self.assertEqual(dict(opened), expected)
+        if "files/dicts/cet4.txt" in expected:
+            self.assertEqual(opened[0][0], "files/dicts/cet4.txt")
+
+    def test_full_custom_menu_keeps_all_32_slots(self):
+        self.scenario("capacity")
+
+    def test_extra_custom_file_warns_and_keeps_menu_navigable(self):
+        self.scenario("overflow")
 
     def test_library_cancel_scan_and_bad_rows(self):
         self.scenario("library")
+
+    def test_left_shortcut_between_bundled_and_personal_lists(self):
+        self.scenario("shortcut")
 
     def test_paginate_mark_resume_and_confirm_clear(self):
         self.scenario("study")

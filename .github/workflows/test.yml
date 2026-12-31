@@ -30,7 +30,7 @@ jobs:
           python-version: "3.11"
       - run: node --test tests/test_dictionary.cjs tests/test_device.cjs
       - if: runner.os == 'Windows'
-        run: python -m unittest -v tests/test_import_dict.py tests/test_font.py
+        run: python -m unittest -v tests/test_import_dict.py tests/test_font.py tests/test_ecdict.py
       - if: runner.os != 'Windows'
         env:
           CC: clang

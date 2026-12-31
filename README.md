@@ -1,14 +1,14 @@
 # Word Memo · Flipper Zero 背单词
 
-**[下载安装和词典导入工具](https://github.com/NullAura/flipper-word-memo/releases/latest/download/Word-Memo.html)**　·　[下载离线 ZIP](https://github.com/NullAura/flipper-word-memo/releases/download/v2.0.0/Word-Memo-2.0.0.zip)　·　[全部发行文件](https://github.com/NullAura/flipper-word-memo/releases/latest)
+**[下载安装和词典导入工具](https://github.com/NullAura/flipper-word-memo/releases/latest/download/Word-Memo.html)**　·　[下载离线 ZIP](https://github.com/NullAura/flipper-word-memo/releases/download/v2.1.0/Word-Memo-2.1.0.zip)　·　[全部发行文件](https://github.com/NullAura/flipper-word-memo/releases/latest)
 
-从英语六级、考研英语、雅思英语中选一套词库，也可以导入自己的词表。按 **OK** 看释义，按 **↓** 收进生词本。长按 **OK** 选「复习生词」就能专练刚才没记住的词。
+**打开应用，按 OK 就能开始背英语四级。** 也可以在 9 套内置词库中选择，或导入自己的词表。按 **OK** 看释义，按 **↓** 收进生词本。长按 **OK** 选「复习生词」就能专练刚才没记住的词。
 
 | 选择词库 | 回忆单词 | 查看释义 |
 |:---:|:---:|:---:|
 | ![词库菜单](docs/library.png) | ![单词卡](docs/question.png) | ![两行中文释义](docs/answer.png) |
 
-截图来自 Flipper Zero 的 128 × 64 屏幕，固件为 Momentum MNTM-009CN（API 79.2）。
+以上为 v2.0 在 Flipper Zero 上的 128 × 64 实机截图，固件为 Momentum MNTM-009CN（API 79.2）。v2.1 词库页已扩展至 9 项。
 
 ## 快速安装 · Windows、macOS、Linux
 
@@ -24,17 +24,29 @@
 
 ### 手动安装和固件选择
 
-打开离线工具的「手动安装」，或从 [ZIP](https://github.com/NullAura/flipper-word-memo/releases/download/v2.0.0/Word-Memo-2.0.0.zip) 的 `sd/` 下选择一个固件目录。用 qFlipper 或读卡器将其中的 `apps/Tools/word_memo.fap` 复制到 SD 卡对应目录。**直接下载下表的 Momentum 文件后，需要先改名为 `word_memo.fap`。** 更新前请备份已有文件。
+打开离线工具的「手动安装」，或从 [ZIP](https://github.com/NullAura/flipper-word-memo/releases/download/v2.1.0/Word-Memo-2.1.0.zip) 的 `sd/` 下选择一个固件目录。用 qFlipper 或读卡器将其中的 `apps/Tools/word_memo.fap` 复制到 SD 卡对应目录。**直接下载下表的 Momentum 文件后，需要先改名为 `word_memo.fap`。** 更新前请备份已有文件。
 
 | 设备固件 | API | 直接下载 |
 | --- | --- | --- |
-| 官方 1.5.1 | 88.2 | [word_memo.fap](https://github.com/NullAura/flipper-word-memo/releases/download/v2.0.0/word_memo.fap) |
-| Momentum 012 | 87.1 | [word_memo-mntm-012.fap](https://github.com/NullAura/flipper-word-memo/releases/download/v2.0.0/word_memo-mntm-012.fap) |
-| Momentum 009 / 009CN | 79.2 | [word_memo-mntm-009.fap](https://github.com/NullAura/flipper-word-memo/releases/download/v2.0.0/word_memo-mntm-009.fap) |
+| 官方 1.5.1 | 88.2 | [word_memo.fap](https://github.com/NullAura/flipper-word-memo/releases/download/v2.1.0/word_memo.fap) |
+| Momentum 012 | 87.1 | [word_memo-mntm-012.fap](https://github.com/NullAura/flipper-word-memo/releases/download/v2.1.0/word_memo-mntm-012.fap) |
+| Momentum 009 / 009CN | 79.2 | [word_memo-mntm-009.fap](https://github.com/NullAura/flipper-word-memo/releases/download/v2.1.0/word_memo-mntm-009.fap) |
 
-以上构建均通过对应 SDK 的检查。真机验证使用 MNTM-009CN。其他固件请按实际 API 选择，遇到不匹配时可用目标固件的 SDK 重新编译。校验文件见 [SHA256SUMS.txt](https://github.com/NullAura/flipper-word-memo/releases/download/v2.0.0/SHA256SUMS.txt)。
+以上构建均通过对应 SDK 的检查。v2.1 使用主机测试验证词库、排版和升级传输。v2.0 曾在 MNTM-009CN 上实机验证。其他固件请按实际 API 选择，遇到不匹配时可用目标固件的 SDK 重新编译。校验文件见 [SHA256SUMS.txt](https://github.com/NullAura/flipper-word-memo/releases/download/v2.1.0/SHA256SUMS.txt)。
 
-安装包内含英语六级 2,973 词、考研英语 5,057 词和雅思英语 5,275 词。内置词库沿用原项目基于 Qwerty Learner 整理的版本。导入新词表无需重新编译，也无需另装中文字体。
+## 内置词库
+
+安装时会自动带上全部 9 套词库和中文字体，无需另行导入。在安装页点「已含 9 套词库」可展开目录。各词库共 **37,912 条**，同一拼写在不同词库中会分别计数、分别记录进度。
+
+| 词库 | 词条 | 词库 | 词条 | 词库 | 词条 |
+| --- | ---: | --- | ---: | --- | ---: |
+| [英语四级](files/dicts/cet4.txt) | 3,849 | [英语六级](files/dicts/cet6.txt) | 2,973 | [考研英语](files/dicts/kaoyan.txt) | 5,057 |
+| [雅思英语](files/dicts/ielts.txt) | 5,275 | [托福英语](files/dicts/toefl.txt) | 6,974 | [GRE 词汇](files/dicts/gre.txt) | 7,504 |
+| [高考英语](files/dicts/gk.txt) | 3,677 | [中考英语](files/dicts/zk.txt) | 1,603 | [高频千词](files/dicts/common.txt) | 1,000 |
+
+从 v2.0 升级时请重新下载 HTML。原有六级、考研、雅思的文件路径、内容、词序均保持不变，应用会继续读取已有进度。个人词库仍有独立的 32 个名额。
+
+新增的考试词库按 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a) 的考试标签整理，供复习参考，范围可能与当年的官方考试大纲有差异。「高频千词」从中考、高考、四级的并集中按有效 BNC 词频排名取前 1,000 词。释义经过筛选、去重和部分人工校对，六套新增词库的每条中文释义均能在一屏内读完。数据来源与授权见 [ECDICT 的 MIT 许可](files/ECDICT-LICENSE.txt)。
 
 ## 导入个人词库
 
@@ -43,7 +55,7 @@
 1. 把一个或多个 TXT、CSV、TSV 或 JSON 文件拖入 `Word-Memo.html`，也可点「试用示例」。默认使用 UTF-8，另可选择 GBK / GB18030 或 Big5。
 2. 查看词数、合并统计和前五条预览。发现无效词条时，按提示的位置修改源文件，再重新选择。缺字会提示，原文会保留。文件只在本机处理。
 3. 输入文件名，例如 `my_words`。退出 Word Memo 和 qFlipper，点 **发送到 Flipper** 并选择设备。同名词典不会被替换。如需中文文件名，请用「保存 TXT」，手动复制到 SD 卡的 **`apps_data/word_memo/dicts/`**。
-4. 打开应用，或在词库页长按 OK 刷新。个人词库排在内置词库后面，在第一项按 ↑ 可直接跳到末尾。
+4. 打开应用，或在词库页长按 OK 刷新。按 **←** 跳到第一份个人词库，再按 **←** 回到英语四级。在第一项按 **↑** 可跳到末尾。
 
 USB 发送支持以字母、数字、下划线或短横线开头的英文文件名，后面还可以有空格和点。中文释义和音标不受文件名限制。设备路径中的 `/ext/` 对应读卡器中的 SD 卡根目录。
 
@@ -84,6 +96,7 @@ python3 tools/import_dict.py old.txt --encoding gb18030 --ignore-case -o normali
 | 场景 | 按键 | 操作 |
 | --- | --- | --- |
 | 词库页 | ↑ ↓ / OK | 选择 / 打开，读取时按 Back 取消 |
+| 词库页 | ← | 在内置词库和个人词库的首项之间切换（有个人词库时） |
 | 词库页 | → / 长按 OK | 查看 SD 路径 / 重新扫描 |
 | 单词卡 | OK | 显示释义，长内容按页读完后回到词头 |
 | 单词卡 | ← → | 上一词 / 下一词，按住连续切换 |
@@ -115,11 +128,19 @@ node --test tests/test_dictionary.cjs tests/test_device.cjs
 
 主机测试需要 Python 3.9+ 和 C 编译器，在临时目录中校验真实 C 解析、排版、按键和进度逻辑。Web 工具测试使用 Node.js 22，USB 发送测试使用模拟设备。
 
-打包 v2.0.0 时，分别用对应 SDK 生成官方 1.5.1 的 `dist/official/word_memo.fap`、Momentum 012 的 `dist/mntm-012/word_memo.fap` 和 Momentum 009 的 `dist/word_memo.fap`，再运行 `python3 tools/package_release.py`。脚本核对 FAP 元数据和资源，生成 `dist/release/` 下的独立 HTML、ZIP、三个 FAP 和校验文件。浏览器端源码位于 [tools/web](tools/web)，其中的 HTML 是打包模板。
+打包 v2.1.0 时，分别用对应 SDK 生成官方 1.5.1 的 `dist/official/word_memo.fap`、Momentum 012 的 `dist/mntm-012/word_memo.fap` 和 Momentum 009 的 `dist/word_memo.fap`，再运行 `python3 tools/package_release.py`。脚本核对 FAP 元数据和资源，生成 `dist/release/` 下的独立 HTML、ZIP、三个 FAP 和校验文件。浏览器端源码位于 [tools/web](tools/web)，其中的 HTML 是打包模板。
 
-如需用自己的 Qwerty Learner 源文件重做内置词库，可运行以下命令。它会读取 `CET6_T.json`、`KaoYan_3_T.json`、`IELTS_3_T.json` 并替换三份内置文本。重建结果会随源文件变化。
+### 重建词库
+
+普通构建直接使用仓库中的 TXT 即可。重建新增的六套词库时，下载指定版本的 CSV，在仓库根目录运行以下命令。脚本会核对来源文件的 SHA-256、词条数和字形，应用 [释义校对表](tools/ecdict_corrections.json)，再写入目标目录。
 
 ```sh
-python3 tools/import_exam_dicts.py --source-dir /path/to/public/dicts --output-dir files/dicts
-ufbt
+curl -fL -o ecdict.csv https://raw.githubusercontent.com/skywind3000/ECDICT/39cfb9672c0906b63569e0453c2e6abfb9ab182a/ecdict.csv
+python3 tools/build_ecdict.py ecdict.csv --output-dir files/dicts
+```
+
+原有三套沿用项目基于 [Qwerty Learner](https://github.com/RealKai42/qwerty-learner) 整理的版本。若要自行重做，可运行以下命令。它会读取 `CET6_T.json`、`KaoYan_3_T.json`、`IELTS_3_T.json` 并写入独立目录。替换原文件会改变进度标识。
+
+```sh
+python3 tools/import_exam_dicts.py --source-dir /path/to/public/dicts --output-dir dist/rebuilt
 ```

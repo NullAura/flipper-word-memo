@@ -94,6 +94,12 @@ input[type=checkbox] { accent-color:#ad4a16; width:16px; height:16px; margin:0 }
 details { border-top:1px solid var(--line); margin-top:22px; padding-top:17px; font-size:14px }
 summary { color:#515b52; font-weight:500 }
 details p { margin-top:12px }
+.catalog { margin:0; padding:15px 40px; background:#fdfcf9 }
+.catalog summary span { font-weight:600; color:var(--text); margin:0 9px 0 3px }
+.catalog dl { display:grid; grid-template-columns:repeat(3,1fr auto); gap:10px 12px; margin:18px 0 0 }
+.catalog dd { margin:0; font-variant-numeric:tabular-nums; text-align:right; color:var(--muted) }
+.catalog dd:not(:nth-of-type(3n)) { border-right:1px solid var(--line); padding-right:17px; margin-right:5px }
+.catalog p { font-size:13px }
 code,pre { color:#383f39; background:#f3f5f1; border-radius:6px; padding:2px 5px; font-size:13px; overflow-wrap:anywhere }
 pre { white-space:pre-wrap; padding:12px }
 #result { margin-top:21px; border-top:1px solid var(--line); padding-top:17px }
@@ -127,6 +133,7 @@ footer { padding:20px 2px 28px; gap:7px; flex-wrap:wrap; font-size:12px }
 }
 @media(max-width:800px) {
     .import,#manual { padding:24px }
+    .catalog { padding:15px 24px }
     #unsupported,#installStatus { padding:14px 24px }
     .wrap { padding:0 20px }
     .actions { gap:16px }
@@ -141,6 +148,10 @@ footer { padding:20px 2px 28px; gap:7px; flex-wrap:wrap; font-size:12px }
     .display img { width:384px }
     .intro,.import,#manual { padding:22px 18px }
     .privacy { font-size:11px }
+    .catalog { padding:13px 18px }
+    .catalog small { display:block; margin-left:19px }
+    .catalog dl { grid-template-columns:1fr auto; gap:5px }
+    .catalog dd:not(:nth-of-type(3n)) { border:0; margin:0; padding:0 }
     h2 { font-size:20px }
     h1 { font-size:28px }
     #drop { flex-direction:column; text-align:center; gap:9px }

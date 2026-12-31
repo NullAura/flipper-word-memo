@@ -10,9 +10,48 @@ void wm_draw(Canvas* canvas, const WmFrame* frame) {
 static Storage storage;
 static App app;
 
+/* Check the three-row window against the selected absolute list number.
+ * Include the boundary where built-in labels give way to SD file names. */
+static void check_library(void) {
+    const WmFrame* f = &app.published;
+    assert(app.selected < app.lists && f->selected < 3 && f->selected <= app.selected);
+    char position[24];
+    snprintf(position, sizeof(position), "%u/%u", (unsigned)app.selected + 1, (unsigned)app.lists);
+    assert(!strcmp(f->right, position));
+    assert(app.lists > 3 ? (f->scroll >= 1 && f->scroll <= 39) : !f->scroll);
+
+    for(size_t row = 0; row < 3; row++) {
+        size_t index = app.selected - f->selected + row;
+        assert(index < app.lists);
+        char stem[NAME_BYTES], count[16];
+        const char *label, *badge;
+        if(index < COUNT_OF(builtin)) {
+            label = builtin[index].name;
+            badge = builtin[index].title;
+        } else {
+            strlcpy(stem, app.custom[index - COUNT_OF(builtin)], sizeof(stem));
+            char* dot = strrchr(stem, '.');
+            assert(dot);
+            *dot = '\0';
+            label = stem;
+            badge = "SD";
+        }
+        if(app.counts[index]) {
+            snprintf(count, sizeof(count), "%u", (unsigned)app.counts[index]);
+            badge = count;
+        }
+        assert(!strcmp(f->badge[row], badge));
+        WmLine expected;
+        wm_label(app.font, &expected, label, 10);
+        assert(expected.cells && expected.cells == f->rows[row].cells);
+        assert(!memcmp(expected.bits, f->rows[row].bits, expected.cells * 16));
+    }
+}
+
 static void check_frame(void) {
     redraw(&app);
     assert(app.published.screen == app.screen);
+    if(app.screen == WmLibrary) check_library();
     if(app.screen == WmQuestion || app.screen == WmAnswer) {
         assert(app.index < app.progress.count && app.page < app.pages);
     }
@@ -27,9 +66,14 @@ static void key(InputKey k, InputType type) {
 #define tap(k) key(InputKey##k, InputTypeShort)
 #define hold(k) key(InputKey##k, InputTypeLong)
 
-static void open_list(size_t custom) {
-    assert(app.screen == WmLibrary);
-    while(app.selected != COUNT_OF(builtin) + custom) tap(Down);
+static void select_list(size_t index) {
+    assert(app.screen == WmLibrary && index < app.lists);
+    size_t steps = (index + app.lists - app.selected) % app.lists;
+    for(size_t i = 0; i < steps; i++) tap(Down);
+    assert(app.selected == index);
+}
+
+static void open_selected_list(void) {
     tap(Ok);
     assert(app.screen == WmLoading);
     while(app.screen == WmLoading) {
@@ -37,11 +81,73 @@ static void open_list(size_t custom) {
     }
 }
 
+static void open_list(size_t custom) {
+    select_list(COUNT_OF(builtin) + custom);
+    open_selected_list();
+}
+
 static void choose(size_t option) {
     hold(Ok);
     assert(app.screen == WmOptions);
     while(app.option != option) tap(Down);
     tap(Ok);
+}
+
+static void test_bundled(void) {
+    assert(app.lists == COUNT_OF(builtin));
+    size_t previous = 0;
+    for(size_t i = 0; i < app.lists; i++) {
+        assert(app.selected == i && app.published.scroll >= previous);
+        previous = app.published.scroll;
+        tap(Left); /* No personal lists, so the shortcut must do nothing. */
+        assert(app.screen == WmLibrary && app.selected == i);
+        open_selected_list();
+        assert(app.screen == WmQuestion && app.progress.count && !app.index);
+        assert(!strcmp(app.path, builtin[i].path) && app.counts[i] == app.progress.count);
+        printf("%s\t%zu\n", app.path, app.counts[i]);
+        choose(3);
+        tap(Left); /* Preview the last card, then jump to the final sparse block. */
+        assert(app.screen == WmJump && app.jump == app.counts[i] - 1);
+        assert(app.published.rows[0].cells);
+        tap(Ok);
+        assert(app.screen == WmQuestion && app.index == app.counts[i] - 1);
+        tap(Right);
+        assert(!app.index);
+        tap(Back);
+        assert(app.screen == WmLibrary && app.selected == i);
+        key(InputKeyDown, InputTypeRepeat);
+    }
+    assert(!app.selected);
+    for(size_t i = app.lists; i > 0; i--) {
+        key(InputKeyUp, InputTypeRepeat);
+        assert(app.selected == i - 1);
+    }
+}
+
+static void test_capacity(bool overflow) {
+    if(overflow) {
+        assert(app.screen == WmNotice && app.after_notice == WmLibrary);
+        tap(Ok);
+    }
+    assert(app.screen == WmLibrary && app.lists == COUNT_OF(builtin) + CUSTOM_LIMIT);
+    tap(Up); /* Fast access from the first built-in to the last SD file. */
+    assert(app.selected == app.lists - 1 && app.published.scroll == 39);
+    if(!overflow) assert(strlen(app.custom[CUSTOM_LIMIT - 1]) == NAME_BYTES - 1);
+    tap(Down);
+    assert(!app.selected && app.published.scroll == 1);
+    tap(Left);
+    assert(app.selected == COUNT_OF(builtin));
+    for(size_t i = 0; i < CUSTOM_LIMIT; i++) {
+        if(i) assert(strcasecmp(app.custom[i - 1], app.custom[i]) < 0);
+        size_t selected = COUNT_OF(builtin) + i;
+        assert(app.selected == selected);
+        open_selected_list();
+        assert(app.screen == WmQuestion && app.counts[selected] == 1);
+        assert(!strcmp(app.entry.word, app.custom[i]));
+        tap(Back);
+        key(InputKeyDown, InputTypeRepeat);
+    }
+    assert(!app.selected);
 }
 
 static void test_library(void) {
@@ -60,7 +166,7 @@ static void test_library(void) {
     tap(Ok);
     assert(app.screen == WmLibrary && app.lists == COUNT_OF(builtin) + 4);
     hold(Ok);
-    while(app.selected != COUNT_OF(builtin)) tap(Down);
+    select_list(COUNT_OF(builtin));
     tap(Ok);
     scan(&app);
     assert(app.screen == WmLoading);
@@ -75,6 +181,27 @@ static void test_library(void) {
     assert(app.screen == WmNotice);
     tap(Back);
     assert(app.screen == WmLibrary);
+}
+
+static void test_shortcut(void) {
+    tap(Down); /* A built-in other than the first. */
+    key(InputKeyLeft, InputTypeRepeat);
+    assert(app.selected == 1);
+    tap(Left);
+    assert(app.selected == COUNT_OF(builtin));
+    tap(Right);
+    assert(app.screen == WmImport);
+    tap(Back);
+    assert(app.screen == WmLibrary && app.selected == COUNT_OF(builtin));
+    open_selected_list();
+    assert(app.screen == WmQuestion && !strcmp(app.path, CUSTOM_DIR "/A.txt"));
+    tap(Back);
+    tap(Left);
+    assert(app.screen == WmLibrary && !app.selected);
+    tap(Up); /* From any personal list, Left returns to the first built-in. */
+    assert(app.selected == app.lists - 1);
+    tap(Left);
+    assert(!app.selected);
 }
 
 static void test_study(void) {
@@ -142,8 +269,7 @@ static void test_filters(void) {
 }
 
 static void test_jump(void) {
-    tap(Ok); /* First bundled dictionary. */
-    while(app.screen == WmLoading) scan(&app);
+    open_list(0); /* A large fixture, independent of the first built-in. */
     assert(app.screen == WmQuestion && app.progress.count > 1000);
     choose(3);
     assert(app.screen == WmJump && !app.jump);
@@ -195,7 +321,11 @@ int main(int argc, char** argv) {
     app.font = wm_font_open(&storage);
     refresh(&app);
     check_frame();
-    if(!strcmp(argv[1], "library")) test_library();
+    if(!strcmp(argv[1], "bundled")) test_bundled();
+    else if(!strcmp(argv[1], "capacity")) test_capacity(false);
+    else if(!strcmp(argv[1], "overflow")) test_capacity(true);
+    else if(!strcmp(argv[1], "library")) test_library();
+    else if(!strcmp(argv[1], "shortcut")) test_shortcut();
     else if(!strcmp(argv[1], "study")) test_study();
     else if(!strcmp(argv[1], "filters")) test_filters();
     else if(!strcmp(argv[1], "jump")) test_jump();

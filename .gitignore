@@ -10,3 +10,4 @@ dist/*
 .venv-ufbt
 
 __pycache__/
+/ecdict.csv

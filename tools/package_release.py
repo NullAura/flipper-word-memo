@@ -11,7 +11,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "tools/web"
-VERSION = "2.0.0"
+VERSION = "2.1.0"
+MAJOR, MINOR, _ = map(int, VERSION.split("."))
 # The API pair and app version are checked against the actual ELF manifest.
 BUILDS = (
     ("official-1.5.1", "官方固件 1.5.1", "official", (88, 2), "word_memo.fap"),
@@ -35,9 +36,9 @@ def unpack_fap(binary, api):
     meta, _ = offsets[b".fapmeta"]
     magic, version, sdk, target, stack, app, name = struct.unpack_from("<IIIHHI32s", binary, meta)
     if (magic, version, sdk >> 16, sdk & 0xFFFF, target, app, name.rstrip(b"\0")) != (
-        0x52474448, 1, *api, 7, 0x20000, b"Word Memo"
+        0x52474448, 1, *api, 7, (MAJOR << 16) | MINOR, b"Word Memo"
     ):
-        raise ValueError(f"Expected Word Memo 2.0 for f7 API {api}")
+        raise ValueError(f"Expected Word Memo {MAJOR}.{MINOR} for f7 API {api}")
     pos, size = offsets[b".fapassets"]
     return binary[:pos], binary[pos:pos + size], binary[pos + size:]
 
@@ -73,6 +74,18 @@ def installer(data):
     for screen in ("sensible", "library", "question", "answer"):
         html = html.replace(f"@@{screen}@@", b64((ROOT / f"docs/{screen}.png").read_bytes()))
     html = html.replace("@@version@@", VERSION)
+    total = 0
+    for deck in sorted((ROOT / "files/dicts").glob("*.txt")):
+        marker = f"@@{deck.stem}@@"
+        if marker not in html:
+            raise ValueError(f"Missing installer entry for {deck.name}")
+        count = sum(1 for row in deck.read_text(encoding="utf-8-sig").splitlines()
+                    if row.strip() and not row.lstrip().startswith("#"))
+        html = html.replace(marker, f"{count:,}")
+        total += count
+    html = html.replace("@@total@@", f"{total:,}")
+    if "@@" in html.replace("@@payload@@", ""):
+        raise ValueError("Unresolved installer template variable")
     encoded = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("<", r"\u003c")
     return html.replace("@@payload@@", encoded).encode("utf-8")
 
@@ -90,7 +103,8 @@ def package(build_dir, out):
     archive["START-HERE.txt"] = (WEB / "START-HERE.txt").read_bytes()
     for path in (
         "tools/import_dict.py", "tools/generate_zh_font.py", "tools/send_dict.py",
-        "files/font.bin", "files/FONT-LICENSE.txt", "FONT.md", "words.txt.example",
+        "files/font.bin", "files/FONT-LICENSE.txt", "files/ECDICT-LICENSE.txt",
+        "FONT.md", "words.txt.example",
         "导入词典.command",
     ):
         archive[path] = (ROOT / path).read_bytes()

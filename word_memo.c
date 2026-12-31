@@ -23,9 +23,15 @@ static const struct {
     const char* title;
     const char* path;
 } builtin[] = {
+    {"英语四级", "CET-4", APP_ASSETS_PATH("dicts/cet4.txt")},
     {"英语六级", "CET-6", APP_ASSETS_PATH("dicts/cet6.txt")},
     {"考研英语", "Kaoyan", APP_ASSETS_PATH("dicts/kaoyan.txt")},
     {"雅思英语", "IELTS", APP_ASSETS_PATH("dicts/ielts.txt")},
+    {"托福英语", "TOEFL", APP_ASSETS_PATH("dicts/toefl.txt")},
+    {"GRE 词汇", "GRE", APP_ASSETS_PATH("dicts/gre.txt")},
+    {"高考英语", "Gaokao", APP_ASSETS_PATH("dicts/gk.txt")},
+    {"中考英语", "ZK", APP_ASSETS_PATH("dicts/zk.txt")},
+    {"高频千词", "Top1K", APP_ASSETS_PATH("dicts/common.txt")},
 };
 
 static const char* const options[] = {"全部单词", "复习生词", "未学单词", "跳转单词", "清空进度"};
@@ -287,6 +293,9 @@ static bool handle(App* app, const InputEvent* event) {
     case WmLibrary:
         if(key == InputKeyBack) return false;
         if(key == InputKeyRight) app->screen = WmImport;
+        if(key == InputKeyLeft && app->lists > COUNT_OF(builtin)) {
+            app->selected = app->selected < COUNT_OF(builtin) ? COUNT_OF(builtin) : 0;
+        }
         if(key == InputKeyUp || key == InputKeyDown)
             move(&app->selected, app->lists, key == InputKeyDown);
         if(key == InputKeyOk) {

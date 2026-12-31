@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
+from tools.build_ecdict import SIZES
 from tools.generate_zh_font import glyph_offset, load_font
 
 
@@ -109,10 +110,13 @@ class LayoutTest(unittest.TestCase):
 
     def test_all_bundled_fields_reach_the_screen(self):
         fields = []
+        compact = set()
         for path in (ROOT / "files" / "dicts").glob("*.txt"):
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line and not line.startswith("#"):
                     fields.extend(line.split("|", 1))
+                    if path.stem in SIZES:
+                        compact.add(len(fields) - 1)
         self.assertTrue(fields)
         raw = subprocess.check_output(
             [self.runner, "bulk"], input="\n".join(fields).encode(), cwd=ROOT, timeout=15,
@@ -123,10 +127,13 @@ class LayoutTest(unittest.TestCase):
         for char in set("".join(fields)):
             start = glyph_offset(ord(char))
             glyphs[char] = [self.font[start + x:start + 32:2] for x in (0, 1)]
-        for text in fields:
+        for index, text in enumerate(fields):
             expected = [col for char in text for col in glyphs[char] if any(col)]
             actual = []
-            for row in self.read_rows(stream):
+            rows = self.read_rows(stream)
+            if index in compact:
+                self.assertEqual(len(rows), 2, text)
+            for row in rows:
                 cells = len(row) // 16
                 for x in range(cells):
                     col = row[x::cells]

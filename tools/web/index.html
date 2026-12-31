@@ -38,10 +38,10 @@
 <img src="data:image/png;base64,@@sensible@@" alt="sensible 的单行释义">
 <img src="data:image/png;base64,@@answer@@" alt="act 的双行释义" hidden>
 <img src="data:image/png;base64,@@question@@" alt="单词卡" hidden>
-<img src="data:image/png;base64,@@library@@" alt="词库列表" hidden>
+<img src="data:image/png;base64,@@library@@" alt="v2.0 词库列表" hidden>
 </div>
 <div class="switches" role="group" aria-label="切换画面">
-<button aria-pressed="true">短释义</button><button aria-pressed="false">长释义</button><button aria-pressed="false">单词</button><button aria-pressed="false">词库</button>
+<button aria-pressed="true">短释义</button><button aria-pressed="false">长释义</button><button aria-pressed="false">单词</button><button aria-pressed="false">旧版词库</button>
 </div>
 </dialog>
 </section>
@@ -52,6 +52,15 @@
 <div id="versions"></div>
 <p>用 qFlipper 或读卡器将下载的文件复制到 SD 卡的 <code>apps/Tools/word_memo.fap</code>。请保持文件名不变，替换前先备份旧版。</p>
 </div>
+<details class="catalog">
+<summary><span>已含 9 套词库</span> <small>四级、六级、考研、雅思等 · @@total@@ 条</small></summary>
+<dl>
+<dt>英语四级</dt><dd>@@cet4@@</dd><dt>英语六级</dt><dd>@@cet6@@</dd><dt>考研英语</dt><dd>@@kaoyan@@</dd>
+<dt>雅思英语</dt><dd>@@ielts@@</dd><dt>托福英语</dt><dd>@@toefl@@</dd><dt>GRE 词汇</dt><dd>@@gre@@</dd>
+<dt>高考英语</dt><dd>@@gk@@</dd><dt>中考英语</dt><dd>@@zk@@</dd><dt>高频千词</dt><dd>@@common@@</dd>
+</dl>
+<p>安装后默认选中英语四级。各词库分别计数、保存进度。按左键可切换到已导入的个人词库。</p>
+</details>
 <section class="import">
 <div class="title"><h2>导入个人词典</h2><button id="example" class="link">试用示例 <svg><use href="#arrow"/></svg></button></div>
 <input id="pick" type="file" multiple hidden>
